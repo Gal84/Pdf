@@ -242,6 +242,108 @@ body {
 .btn-danger { color: #c62828; }
 .btn-danger:hover { background: #ffebee; border-color: #c62828; color: #c62828; }
 
+/* ── Font bar ── */
+.font-bar {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem 1rem;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e0e0e0;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.font-bar.hidden { display: none; }
+.font-bar-label { font-size: .78rem; color: #888; font-weight: 600; white-space: nowrap; }
+#font-list { display: flex; flex-wrap: wrap; gap: .35rem; }
+.font-chip {
+  background: #e8f0fe;
+  color: #1a73e8;
+  border-radius: 20px;
+  padding: 1px 10px;
+  font-size: .75rem;
+  font-weight: 500;
+  border: 1px solid #c5d8fb;
+}
+
+/* ── Extracted text overlays ── */
+.extracted-overlay {
+  position: absolute;
+  pointer-events: all;
+  cursor: text;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  line-height: 1;
+  box-sizing: border-box;
+  transition: border-color .1s, background .1s;
+  overflow: visible;
+}
+.extracted-overlay:hover {
+  border-color: #1a73e8;
+  background: rgba(26,115,232,.06);
+}
+.extracted-overlay.editing {
+  border-color: #1a73e8;
+  background: rgba(255,255,255,.92);
+  box-shadow: 0 2px 8px rgba(26,115,232,.25);
+  z-index: 10;
+  overflow: visible;
+  min-width: 40px;
+}
+.ext-text-span {
+  display: block;
+  white-space: pre;
+  outline: none;
+  opacity: 0;           /* invisible by default – PDF text shows beneath */
+  caret-color: #1a73e8;
+  min-width: 4px;
+}
+/* Show in original colour while hovering or editing */
+.extracted-overlay:hover .ext-text-span,
+.extracted-overlay.editing .ext-text-span {
+  opacity: 1;
+  background: rgba(255,255,255,.88);
+}
+.extracted-overlay .delete-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 16px;
+  height: 16px;
+  background: #e53935;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  cursor: pointer;
+  display: none;
+  z-index: 11;
+}
+.extracted-overlay:hover .delete-btn { display: block; }
+
+/* Font tooltip badge on hover */
+.font-badge {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  background: rgba(0,0,0,.75);
+  color: #fff;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 20;
+  font-family: 'Segoe UI', sans-serif;
+}
+.extracted-overlay:hover .font-badge { display: block; }
+
+/* Canvas default cursor; crosshair only when placing text */
+#canvas-container { cursor: default; }
+#canvas-container.placing { cursor: crosshair; }
+
 /* ── Modal ── */
 .modal {
   position: fixed;
