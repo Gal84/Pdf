@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>עורך PDF</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Upload Screen -->
+  <div id="upload-screen" class="screen active">
+    <div class="upload-container">
+      <h1>עורך PDF</h1>
+      <p class="subtitle">העלה קובץ PDF כדי לצפות ולערוך אותו</p>
+      <div id="drop-zone" class="drop-zone">
+        <div class="drop-icon">📄</div>
+        <p>גרור קובץ PDF לכאן</p>
+        <p class="or">או</p>
+        <label for="file-input" class="btn-primary">בחר קובץ</label>
+        <input type="file" id="file-input" accept=".pdf" hidden />
+      </div>
+    </div>
+  </div>
+
+  <!-- Editor Screen -->
+  <div id="editor-screen" class="screen">
+    <header class="toolbar">
+      <div class="toolbar-right">
+        <button id="btn-back" class="btn-icon" title="חזור">&#8592; חזור</button>
+        <span id="file-name" class="file-name"></span>
+      </div>
+      <div class="toolbar-center">
+        <button id="btn-prev" class="btn-icon" title="עמוד קודם">&#8249;</button>
+        <span id="page-info">עמוד <span id="current-page">1</span> מתוך <span id="total-pages">1</span></span>
+        <button id="btn-next" class="btn-icon" title="עמוד הבא">&#8250;</button>
+      </div>
+      <div class="toolbar-left">
+        <button id="btn-add-text" class="btn-tool" title="הוסף טקסט">T+ טקסט</button>
+        <button id="btn-delete-page" class="btn-tool btn-danger" title="מחק עמוד">מחק עמוד</button>
+        <button id="btn-download" class="btn-primary" title="הורד PDF">הורד PDF</button>
+      </div>
+    </header>
+
+    <div class="editor-body">
+      <!-- Page thumbnails sidebar -->
+      <aside id="sidebar">
+        <div class="sidebar-title">עמודים</div>
+        <div id="thumbnails"></div>
+      </aside>
+
+      <!-- Main canvas area -->
+      <main class="canvas-wrapper">
+        <div id="canvas-container">
+          <canvas id="pdf-canvas"></canvas>
+          <!-- Text overlays added dynamically -->
+          <div id="text-layer"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Text Edit Modal -->
+  <div id="text-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>הוסף טקסט</h3>
+      <input type="text" id="text-input" placeholder="הקלד טקסט כאן..." />
+      <div class="modal-row">
+        <label>גודל גופן:
+          <input type="number" id="font-size" value="16" min="8" max="72" />
+        </label>
+        <label>צבע:
+          <input type="color" id="font-color" value="#000000" />
+        </label>
+      </div>
+      <p class="modal-hint">לאחר הוספה, לחץ על הקנבס למיקום הטקסט</p>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn-secondary">ביטול</button>
+        <button id="modal-confirm" class="btn-primary">הוסף</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
