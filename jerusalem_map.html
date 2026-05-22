@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מפת ירושלים – שכונות ואזורים</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden;
+    font-family:'Segoe UI',Arial,sans-serif; background:#111; }
+
+  #map { width:100%; height:100%; }
+
+  /* Header */
+  #header {
+    position:fixed; top:16px; left:50%; transform:translateX(-50%);
+    z-index:1000; pointer-events:none;
+    background:linear-gradient(135deg,rgba(0,0,0,.82),rgba(20,20,60,.85));
+    border:1px solid rgba(255,255,255,.18); border-radius:18px;
+    padding:10px 28px; text-align:center;
+    box-shadow:0 4px 30px rgba(0,0,0,.5);
+    backdrop-filter:blur(10px);
+  }
+  #header h1 { font-size:22px; color:#fff; letter-spacing:2px; }
+  #header p  { font-size:12px; color:#aaa; margin-top:3px; }
+
+  /* Sidebar */
+  #sidebar {
+    position:fixed; top:0; left:0; height:100%;
+    width:300px; z-index:999;
+    background:linear-gradient(180deg,rgba(10,10,30,.96),rgba(5,5,20,.98));
+    border-right:1px solid rgba(255,255,255,.12);
+    transform:translateX(-100%); transition:transform .35s cubic-bezier(.4,0,.2,1);
+    overflow-y:auto; padding:20px 18px;
+    box-shadow:4px 0 30px rgba(0,0,0,.6);
+  }
+  #sidebar.open { transform:translateX(0); }
+  #sidebar h2 { font-size:20px; color:#fff; margin-bottom:4px; }
+  #sidebar .name-en { font-size:13px; color:#aaa; margin-bottom:12px; }
+  #sidebar .badge {
+    display:inline-block; padding:3px 10px; border-radius:20px;
+    font-size:11px; font-weight:bold; margin-bottom:14px; color:#fff;
+  }
+  #sidebar .section-title {
+    font-size:11px; text-transform:uppercase; letter-spacing:1px;
+    color:#777; margin:14px 0 6px;
+  }
+  #sidebar p { font-size:13px; color:#ccc; line-height:1.7; }
+  #sidebar .landmark {
+    display:flex; align-items:center; gap:8px;
+    background:rgba(255,255,255,.06); border-radius:8px;
+    padding:7px 10px; margin:5px 0; font-size:12px; color:#ddd;
+  }
+  #sidebar .landmark::before { content:'📍'; }
+  #close-btn {
+    position:absolute; top:14px; left:14px;
+    background:rgba(255,255,255,.1); border:none; color:#fff;
+    width:30px; height:30px; border-radius:50%; cursor:pointer;
+    font-size:16px; display:flex; align-items:center; justify-content:center;
+    transition:background .2s;
+  }
+  #close-btn:hover { background:rgba(255,255,255,.2); }
+
+  /* Legend */
+  #legend {
+    position:fixed; bottom:22px; right:16px; z-index:1000;
+    background:rgba(0,0,0,.82); border:1px solid rgba(255,255,255,.14);
+    border-radius:12px; padding:12px 14px; min-width:180px;
+    backdrop-filter:blur(8px);
+  }
+  #legend h3 { font-size:12px; color:#aaa; margin-bottom:8px;
+    text-transform:uppercase; letter-spacing:1px; }
+  .leg-row { display:flex; align-items:center; gap:8px;
+    margin:5px 0; font-size:12px; color:#ddd; }
+  .leg-swatch { width:14px; height:14px; border-radius:3px; flex-shrink:0; }
+
+  /* Compass */
+  #compass {
+    position:fixed; bottom:180px; right:22px; z-index:1000;
+    width:44px; height:44px; font-size:28px;
+    display:flex; align-items:center; justify-content:center;
+    user-select:none; pointer-events:none;
+  }
+
+  /* Neighborhood labels */
+  .nb-label {
+    pointer-events:none;
+  }
+  .nb-label div {
+    background:rgba(0,0,0,.72);
+    color:#fff; border-radius:5px;
+    padding:3px 8px; font-size:11px; font-weight:700;
+    white-space:nowrap;
+    text-shadow:0 1px 3px #000;
+    backdrop-filter:blur(4px);
+    transition:all .2s;
+  }
+
+  /* Leaflet overrides */
+  .leaflet-control-zoom { border:none!important; }
+  .leaflet-control-zoom a {
+    background:rgba(0,0,0,.8)!important; color:#fff!important;
+    border:1px solid rgba(255,255,255,.2)!important;
+  }
+  .leaflet-popup-content-wrapper {
+    background:rgba(10,10,30,.95); color:#fff;
+    border:1px solid rgba(255,255,255,.15); border-radius:12px;
+  }
+  .leaflet-popup-tip { background:rgba(10,10,30,.95); }
+  .leaflet-popup-close-button { color:#aaa!important; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>🗺 ירושלים – מפת שכונות ואזורים</h1>
+  <p>לחץ על שכונה לפרטים נוספים • גרור לחקור את העיר</p>
+</div>
+
+<div id="map"></div>
+
+<div id="sidebar">
+  <button id="close-btn" onclick="closeSidebar()">✕</button>
+  <div id="sb-content"></div>
+</div>
+
+<div id="legend">
+  <h3>אגדה</h3>
+  <div class="leg-row"><div class="leg-swatch" style="background:#c0392b"></div>עיר עתיקה</div>
+  <div class="leg-row"><div class="leg-swatch" style="background:#2980b9"></div>חרדי / דתי</div>
+  <div class="leg-row"><div class="leg-swatch" style="background:#27ae60"></div>שכונות מרכז ומערב</div>
+  <div class="leg-row"><div class="leg-swatch" style="background:#16a085"></div>שכונות דרום</div>
+  <div class="leg-row"><div class="leg-swatch" style="background:#8e44ad"></div>שכונות צפון</div>
+  <div class="leg-row"><div class="leg-swatch" style="background:#e67e22"></div>שכונות ערביות</div>
+  <div class="leg-row"><div class="leg-swatch" style="background:#7f8c8d"></div>מעורב / אחר</div>
+</div>
+
+<div id="compass">🧭</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+// MAP INIT
+// ─────────────────────────────────────────────────────────────
+const map = L.map('map', {
+  center: [31.775, 35.215],
+  zoom: 13,
+  zoomControl: true
+});
+
+// Satellite tiles (Esri – free, no key)
+L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { attribution: 'Tiles © Esri', maxZoom: 19 }
+).addTo(map);
+
+// Scale
+L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+
+// ─────────────────────────────────────────────────────────────
+// NEIGHBORHOOD DATA
+// ─────────────────────────────────────────────────────────────
+// Each entry: { name, nameEn, type, color, desc, landmarks, pop, coords }
+// coords: array of [lat, lng] pairs
+// ─────────────────────────────────────────────────────────────
+const TYPES = {
+  historic: { color:'#c0392b', label:'היסטורי' },
+  haredi:   { color:'#2980b9', label:'חרדי / דתי' },
+  central:  { color:'#27ae60', label:'מרכז / מערב' },
+  south:    { color:'#16a085', label:'דרום' },
+  north:    { color:'#8e44ad', label:'צפון' },
+  arab:     { color:'#e67e22', label:'ערבי' },
+  mixed:    { color:'#7f8c8d', label:'מעורב' },
+};
+
+const neighborhoods = [
+  // ── OLD CITY ──────────────────────────────────────────────
+  {
+    name:'העיר העתיקה', nameEn:'Old City', type:'historic',
+    pop:'כ-37,000 תושבים',
+    desc:'לב ירושלים ההיסטורי, המחולק לארבעה רבעים: יהודי, מוסלמי, נוצרי וארמני. '
+        +'אתרי קדושה לשלוש הדתות המונותאיסטיות הגדולות.',
+    landmarks:['הכותל המערבי','כיפת הסלע','כנסיית הקבר','שוק הבזאר','שכונת רוביה היהודית'],
+    coords:[
+      [31.7826,35.2274],[31.7831,35.2310],[31.7836,35.2352],
+      [31.7808,35.2375],[31.7778,35.2381],[31.7754,35.2355],
+      [31.7728,35.2310],[31.7730,35.2272],[31.7765,35.2260],
+      [31.7826,35.2274]
+    ]
+  },
+  // ── MAMILLA ───────────────────────────────────────────────
+  {
+    name:'ממילא', nameEn:'Mamilla', type:'mixed',
+    pop:'שכונת קניות ומגורים',
+    desc:'פרויקט הדגל של ירושלים המודרנית, שילוב של שימור היסטורי עם מסחר מודרני. '
+        +'הטיילת מחברת את מרכז העיר לשער יפו.',
+    landmarks:['מתחם ממילא','בריכת ממילא העתיקה','שער יפו'],
+    coords:[
+      [31.7796,35.2220],[31.7796,35.2275],[31.7764,35.2263],
+      [31.7730,35.2274],[31.7730,35.2215],[31.7760,35.2210],
+      [31.7796,35.2220]
+    ]
+  },
+  // ── CITY CENTER ───────────────────────────────────────────
+  {
+    name:'מרכז העיר', nameEn:'City Center', type:'central',
+    pop:'לב ירושלים המסחרית',
+    desc:'הלב הפועם של ירושלים המודרנית: רחוב יפו, בן יהודה, כיכר ציון ושוק מחנה יהודה. '
+        +'מרכז הקניות, הבידור והתרבות של הבירה.',
+    landmarks:['רחוב בן יהודה','שוק מחנה יהודה','כיכר ציון','רחוב יפו'],
+    coords:[
+      [31.7860,35.2060],[31.7900,35.2060],[31.7900,35.2200],
+      [31.7840,35.2200],[31.7840,35.2140],[31.7820,35.2140],
+      [31.7820,35.2060],[31.7860,35.2060]
+    ]
+  },
+  // ── NACHALOT ──────────────────────────────────────────────
+  {
+    name:'נחלאות', nameEn:'Nachalot', type:'central',
+    pop:'כ-10,000 תושבים',
+    desc:'אחת השכונות הירושלמיות הוותיקות ביותר מחוץ לחומות, בנויה במאה ה-19. '
+        +'מבנים ירושלמים אותנטיים, חצרות קסומות ואווירה ייחודית.',
+    landmarks:['שוק מחנה יהודה','חצרות נחלאות','גינת טוורסקי'],
+    coords:[
+      [31.7840,35.2060],[31.7840,35.2140],[31.7800,35.2140],
+      [31.7800,35.2060],[31.7840,35.2060]
+    ]
+  },
+  // ── GEULA ─────────────────────────────────────────────────
+  {
+    name:'גאולה', nameEn:'Geula', type:'haredi',
+    pop:'כ-25,000 תושבים',
+    desc:'אחד המרכזים החרדיים המרכזיים בירושלים. רחובות מלאי חיים עם חנויות ספרים, '
+        +'מאפיות ובגדים מסורתיים. ליד שוק מחנה יהודה.',
+    landmarks:['רחוב מלכי ישראל','רחוב גאולה','ישיבות ובתי מדרש רבים'],
+    coords:[
+      [31.7900,35.2060],[31.7940,35.2060],[31.7940,35.2160],
+      [31.7900,35.2160],[31.7900,35.2060]
+    ]
+  },
+  // ── MEA SHEARIM ───────────────────────────────────────────
+  {
+    name:'מאה שערים', nameEn:'Mea Shearim', type:'haredi',
+    pop:'כ-30,000 תושבים',
+    desc:'השכונה החרדית הוותיקה ביותר בירושלים, נוסדה ב-1874. '
+        +'שמירה קפדנית על אורח חיים מסורתי. יש ללבוש לבוש צנוע בכניסה.',
+    landmarks:['רחוב מאה שערים','בית כנסת גדול','שוק ספרים עתיקים'],
+    coords:[
+      [31.7900,35.2160],[31.7940,35.2160],[31.7940,35.2270],
+      [31.7900,35.2270],[31.7900,35.2160]
+    ]
+  },
+  // ── BEIT YISRAEL ──────────────────────────────────────────
+  {
+    name:'בית ישראל', nameEn:'Beit Yisrael', type:'haredi',
+    pop:'כ-12,000 תושבים',
+    desc:'שכונה חרדית הצמודה למאה שערים. קהילות חסידיות ולא-חסידיות, '
+        +'ישיבות וקולל\'ים רבים.',
+    landmarks:['בית הכנסת הגדול','ישיבת בית ישראל'],
+    coords:[
+      [31.7940,35.2160],[31.7975,35.2160],[31.7975,35.2270],
+      [31.7940,35.2270],[31.7940,35.2160]
+    ]
+  },
+  // ── SHMUEL HANAVI ─────────────────────────────────────────
+  {
+    name:'שמואל הנביא', nameEn:'Shmuel HaNavi', type:'haredi',
+    pop:'כ-15,000 תושבים',
+    desc:'שכונה דתית-חרדית בצפון ירושלים, שמה על שם הנביא שמואל. '
+        +'קהילות מגוונות ומסורתיות.',
+    landmarks:['קבר שמואל הנביא (נבי סמואל)','ישיבות רבות'],
+    coords:[
+      [31.7975,35.2100],[31.8040,35.2100],[31.8040,35.2200],
+      [31.7975,35.2200],[31.7975,35.2100]
+    ]
+  },
+  // ── REHAVIA ───────────────────────────────────────────────
+  {
+    name:'רחביה', nameEn:'Rehavia', type:'central',
+    pop:'כ-8,000 תושבים',
+    desc:'שכונת העלית הירושלמית, הוקמה בשנות ה-20 על ידי גרמנים יהודים. '
+        +'בתי אבן יפים, גנים ירוקים. בית הנשיא ממוקם כאן.',
+    landmarks:['בית הנשיא','גן רחביה','כנסיית ישוע','גימנסיה רחביה'],
+    coords:[
+      [31.7720,35.2060],[31.7720,35.2160],[31.7660,35.2160],
+      [31.7660,35.2060],[31.7720,35.2060]
+    ]
+  },
+  // ── TALBIYA / KOMEMIYUT ───────────────────────────────────
+  {
+    name:'טלביה', nameEn:'Talbiya', type:'central',
+    pop:'כ-5,000 תושבים',
+    desc:'שכונת השגרירויות והבתים הגדולים. בנייה יוקרתית מהמנדט הבריטי. '
+        +'בתים ירושלמים אופייניים עם גנים גדולים.',
+    landmarks:['מלון ראסט','שגרירויות זרות','אחוזות פרטיות'],
+    coords:[
+      [31.7720,35.2160],[31.7720,35.2240],[31.7660,35.2240],
+      [31.7660,35.2160],[31.7720,35.2160]
+    ]
+  },
+  // ── KATAMON ───────────────────────────────────────────────
+  {
+    name:'קטמון', nameEn:'Katamon', type:'central',
+    pop:'כ-15,000 תושבים',
+    desc:'שכונה ירושלמית עם תמהיל חברתי מגוון. בנייה מהמנדט הבריטי לצד בנייה חדשה. '
+        +'חיי קהילה תוססים ומרכזי תרבות.',
+    landmarks:['גן הפעמון','מרכז ספורט','קהילות מגוונות'],
+    coords:[
+      [31.7660,35.2060],[31.7660,35.2160],[31.7580,35.2160],
+      [31.7580,35.2060],[31.7660,35.2060]
+    ]
+  },
+  // ── GIVAT MORDECHAI ───────────────────────────────────────
+  {
+    name:'גבעת מרדכי', nameEn:'Givat Mordechai', type:'central',
+    pop:'כ-12,000 תושבים',
+    desc:'שכונה ירושלמית שקטה ומבוקשת. מגדלי מגורים לצד בתים פרטיים. '
+        +'קרובה לגני ספורט ולמוסדות חינוך.',
+    landmarks:['מגרשי הספורט','בית ספר איתן','מרכז הקהילה'],
+    coords:[
+      [31.7580,35.2060],[31.7580,35.2160],[31.7490,35.2160],
+      [31.7490,35.2060],[31.7580,35.2060]
+    ]
+  },
+  // ── GERMAN COLONY / BAKA ──────────────────────────────────
+  {
+    name:'המושבה הגרמנית ובקעה', nameEn:'German Colony & Baka', type:'central',
+    pop:'כ-18,000 תושבים',
+    desc:'שתי שכונות שכנות עם אווירה מדיטרנית ייחודית. קפה ומסעדות על הכביש הראשי, '
+        +'בתי אבן ירושלמים ועצים גדולים.',
+    landmarks:['רחוב עמק רפאים','גן האמות','המרכז הקהילתי'],
+    coords:[
+      [31.7720,35.2240],[31.7720,35.2330],[31.7580,35.2330],
+      [31.7580,35.2160],[31.7660,35.2160],[31.7660,35.2240],
+      [31.7720,35.2240]
+    ]
+  },
+  // ── ARNONA ────────────────────────────────────────────────
+  {
+    name:'ארנונה', nameEn:'Arnona', type:'south',
+    pop:'כ-9,000 תושבים',
+    desc:'שכונה שקטה בדרום ירושלים, ידועה בנוף הפנורמי לרכס יהודה ולבית לחם. '
+        +'קהילה מגובשת ואורח חיים שלו.',
+    landmarks:['גבעת ארנונה','מגדל ארנונה','נוף לרכס יהודה'],
+    coords:[
+      [31.7580,35.2160],[31.7580,35.2330],[31.7480,35.2330],
+      [31.7480,35.2160],[31.7580,35.2160]
+    ]
+  },
+  // ── TALPIOT ───────────────────────────────────────────────
+  {
+    name:'תלפיות', nameEn:'Talpiot', type:'south',
+    pop:'כ-20,000 תושבים',
+    desc:'אזור עסקים ומגורים בדרום ירושלים. "תלפיות תעשייה" הוא מרכז המסחר הגדול '
+        +'של ירושלים עם מאות חנויות ומפעלים.',
+    landmarks:['תלפיות תעשייה','מרכז הקניות','אזור עסקים'],
+    coords:[
+      [31.7480,35.2160],[31.7480,35.2400],[31.7360,35.2400],
+      [31.7360,35.2160],[31.7480,35.2160]
+    ]
+  },
+  // ── GILO ──────────────────────────────────────────────────
+  {
+    name:'גילה', nameEn:'Gilo', type:'south',
+    pop:'כ-40,000 תושבים',
+    desc:'אחת השכונות הגדולות בירושלים, בנויה על גבעה. השקפה עוצרת נשימה '
+        +'לבית לחם ולרכס יהודה. מגורים בקנה מידה גדול.',
+    landmarks:['פארק גילה','מגדלי גילה','נוף לבית לחם'],
+    coords:[
+      [31.7360,35.1800],[31.7360,35.2100],[31.7150,35.2100],
+      [31.7150,35.1800],[31.7360,35.1800]
+    ]
+  },
+  // ── HAR HOMA ──────────────────────────────────────────────
+  {
+    name:'הר חומה', nameEn:'Har Homa', type:'south',
+    pop:'כ-25,000 תושבים',
+    desc:'השכונה הדרומית-מזרחית ביותר של ירושלים, נבנתה בשנות ה-90. '
+        +'שכונה צעירה ומתפתחת עם נוף מרהיב.',
+    landmarks:['פסגת הר חומה','נוף לגוש עציון','מרכז קהילה'],
+    coords:[
+      [31.7150,35.2100],[31.7150,35.2380],[31.7000,35.2380],
+      [31.7000,35.2100],[31.7150,35.2100]
+    ]
+  },
+  // ── MALHA ─────────────────────────────────────────────────
+  {
+    name:'מלחה', nameEn:'Malha', type:'south',
+    pop:'כ-15,000 תושבים',
+    desc:'שכונה בדרום מערב ירושלים עם "מלחה מול" – קניון הגדול של ירושלים, '
+        +'ומגרש הכדורגל של בית"ר ירושלים.',
+    landmarks:['מלחה מול','אצטדיון טדי','קניון ביג','ישיבת אור שמח'],
+    coords:[
+      [31.7480,35.1780],[31.7480,35.2060],[31.7290,35.2060],
+      [31.7290,35.1780],[31.7480,35.1780]
+    ]
+  },
+  // ── BEIT HAKEREM ──────────────────────────────────────────
+  {
+    name:'בית הכרם', nameEn:'Beit HaKerem', type:'central',
+    pop:'כ-12,000 תושבים',
+    desc:'שכונה ירושלמית ותיקה ויפה. בנויה בשנות ה-20-30 על ידי ציונים. '
+        +'בתים עם גנים ירוקים, אווירה שקטה ואקדמית.',
+    landmarks:['כיכר בית הכרם','גן ציבורי','בית הספר למוזיקה'],
+    coords:[
+      [31.7780,35.1870],[31.7780,35.2000],[31.7620,35.2000],
+      [31.7620,35.1870],[31.7780,35.1870]
+    ]
+  },
+  // ── KIRYAT YOVEL ──────────────────────────────────────────
+  {
+    name:'קריית יובל', nameEn:'Kiryat Yovel', type:'central',
+    pop:'כ-25,000 תושבים',
+    desc:'שכונת עובדים ותיקה שנבנתה בשנות ה-50 לעולים חדשים. '
+        +'קהילה מגוונת ותוססת עם מגוון מוסדות ציבוריים.',
+    landmarks:['מרכז קריית יובל','גן ציבורי','בריכת שחייה'],
+    coords:[
+      [31.7620,35.1650],[31.7620,35.1870],[31.7480,35.1870],
+      [31.7480,35.1650],[31.7620,35.1650]
+    ]
+  },
+  // ── GIVAT SHAUL ───────────────────────────────────────────
+  {
+    name:'גבעת שאול', nameEn:'Givat Shaul', type:'haredi',
+    pop:'כ-20,000 תושבים',
+    desc:'שכונה חרדית בכניסה לירושלים. בתי כנסת רבים וחיי קהילה דתיים תוססים. '
+        +'אזור מסחרי גדול לאורך הכניסה לעיר.',
+    landmarks:['כניסה לירושלים','בית הקברות הר המנוחות','אזור מסחרי'],
+    coords:[
+      [31.7900,35.1600],[31.7900,35.1870],[31.7780,35.1870],
+      [31.7780,35.1600],[31.7900,35.1600]
+    ]
+  },
+  // ── EIN KAREM ─────────────────────────────────────────────
+  {
+    name:'עין כרם', nameEn:'Ein Karem', type:'mixed',
+    pop:'כ-3,000 תושבים',
+    desc:'כפר ציורי ועתיק בדרום-מערב ירושלים. ידוע כמקום הולדתו של יוחנן המטביל. '
+        +'אמנים, כנסיות ביזנטיות ומסעדות ייחודיות.',
+    landmarks:['כנסיית הביקור','כנסיית יוחנן המטביל','הדסה עין כרם'],
+    coords:[
+      [31.7480,35.1500],[31.7480,35.1780],[31.7290,35.1780],
+      [31.7290,35.1500],[31.7480,35.1500]
+    ]
+  },
+  // ── RAMOT ─────────────────────────────────────────────────
+  {
+    name:'רמות', nameEn:'Ramot', type:'north',
+    pop:'כ-55,000 תושבים',
+    desc:'אחת השכונות הגדולות ביותר בירושלים, בצפון-מערב העיר. '
+        +'קהילות דתיות ומסורתיות. אדריכלות אופיינית של בנייה ירושלמית בנוף.',
+    landmarks:['שכונות רמות א-ה','פארק חדשה','מרכז קניות'],
+    coords:[
+      [31.8200,35.1600],[31.8200,35.2050],[31.7970,35.2050],
+      [31.7970,35.1600],[31.8200,35.1600]
+    ]
+  },
+  // ── BEIT HANINA ───────────────────────────────────────────
+  {
+    name:'בית חנינא', nameEn:'Beit Hanina', type:'arab',
+    pop:'כ-30,000 תושבים',
+    desc:'שכונה ערבית-ירושלמית גדולה בצפון העיר. '
+        +'מרכז חינוכי ותרבותי לתושבים הערבים. בנייה מגוונת ומודרנית.',
+    landmarks:['מרכז בית חנינא','בתי ספר ערביים','מסגדים'],
+    coords:[
+      [31.8300,35.2000],[31.8300,35.2250],[31.8100,35.2250],
+      [31.8100,35.2000],[31.8300,35.2000]
+    ]
+  },
+  // ── SHEIKH JARRAH ─────────────────────────────────────────
+  {
+    name:"שייח' ג'ראח", nameEn:"Sheikh Jarrah", type:'arab',
+    pop:'כ-5,000 תושבים',
+    desc:"שכונה ערבית-ירושלמית בצפון העיר, ליד קבר שמעון הצדיק. "
+        +'ידועה כאחד המוקדים המרכזיים של הסכסוך הישראלי-פלסטיני.',
+    landmarks:["קבר שמעון הצדיק","מלון הייאט"]  ,
+    coords:[
+      [31.7975,35.2200],[31.7975,35.2430],[31.7850,35.2430],
+      [31.7850,35.2200],[31.7975,35.2200]
+    ]
+  },
+  // ── SHUAFAT ───────────────────────────────────────────────
+  {
+    name:'שועפאט', nameEn:'Shuafat', type:'arab',
+    pop:'כ-20,000 תושבים',
+    desc:'שכונה ערבית גדולה בצפון ירושלים. כוללת מחנה פליטים. '
+        +'מרכז חינוכי ותרבותי לאוכלוסייה הפלסטינית.',
+    landmarks:['מחנה פליטים שועפאט','בתי ספר אונר"א'],
+    coords:[
+      [31.8200,35.2250],[31.8200,35.2500],[31.8000,35.2500],
+      [31.8000,35.2250],[31.8200,35.2250]
+    ]
+  },
+  // ── FRENCH HILL ───────────────────────────────────────────
+  {
+    name:'הגבעה הצרפתית', nameEn:'French Hill', type:'north',
+    pop:'כ-12,000 תושבים',
+    desc:'שכונה אקדמית ומגוונת ליד האוניברסיטה העברית. '
+        +'קהילת סטודנטים ואנשי אקדמיה. שוטפת בירוק.',
+    landmarks:["קמפוס הר הצופים","גן לאומי"]   ,
+    coords:[
+      [31.8000,35.2250],[31.8000,35.2500],[31.7870,35.2500],
+      [31.7870,35.2250],[31.8000,35.2250]
+    ]
+  },
+  // ── MOUNT SCOPUS ──────────────────────────────────────────
+  {
+    name:'הר הצופים', nameEn:'Mount Scopus', type:'north',
+    pop:'קמפוס אוניברסיטאי',
+    desc:'שיא הר הצופים (826 מ\') עם קמפוס האוניברסיטה העברית ובית החולים הדסה. '
+        +'נוף פנורמי עוצר נשימה לירושלים כולה ולמדבר יהודה.',
+    landmarks:['האוניברסיטה העברית','הדסה הר הצופים','האמפיתיאטרון'],
+    coords:[
+      [31.7980,35.2430],[31.7980,35.2570],[31.7850,35.2570],
+      [31.7850,35.2430],[31.7980,35.2430]
+    ]
+  },
+  // ── ISSAWIYA ──────────────────────────────────────────────
+  {
+    name:'עיסאוויה', nameEn:'Issawiya', type:'arab',
+    pop:'כ-15,000 תושבים',
+    desc:'שכונה ערבית-ירושלמית הנמצאת מתחת להר הצופים. '
+        +'ידועה בקשרים הדוקים עם האוניברסיטה העברית.',
+    landmarks:['מסגד עיסאוויה','בתי ספר ערביים'],
+    coords:[
+      [31.8000,35.2430],[31.8000,35.2600],[31.7900,35.2600],
+      [31.7900,35.2430],[31.8000,35.2430]
+    ]
+  },
+  // ── NEVE YAAKOV ───────────────────────────────────────────
+  {
+    name:'נוה יעקב', nameEn:'Neve Yaakov', type:'north',
+    pop:'כ-25,000 תושבים',
+    desc:'שכונה בצפון הרחוק של ירושלים, על גבול רמאללה. '
+        +'קהילה מגוונת עם עולים ממדינות שונות.',
+    landmarks:['מרכז קהילה','פארק','מבנה ציבור'],
+    coords:[
+      [31.8500,35.2150],[31.8500,35.2450],[31.8300,35.2450],
+      [31.8300,35.2150],[31.8500,35.2150]
+    ]
+  },
+  // ── PISGAT ZEEV ───────────────────────────────────────────
+  {
+    name:"פסגת זא'ב", nameEn:"Pisgat Ze'ev", type:'north',
+    pop:'כ-45,000 תושבים',
+    desc:"אחת השכונות הגדולות ביותר בצפון ירושלים. "
+        +'שכונה צעירה ומתפתחת עם מגוון מוסדות ציבוריים ומרכזי קניות.',
+    landmarks:["מרכז פסגת זא'ב",'פארק אמונה','תחנת רכבת קלה'],
+    coords:[
+      [31.8300,35.2150],[31.8300,35.2450],[31.8100,35.2450],
+      [31.8100,35.2150],[31.8300,35.2150]
+    ]
+  },
+  // ── SILWAN ────────────────────────────────────────────────
+  {
+    name:'סילוואן', nameEn:'Silwan', type:'arab',
+    pop:'כ-33,000 תושבים',
+    desc:'שכונה ערבית עתיקה מדרום לעיר העתיקה, בעמק קדרון. '
+        +'עשירה בממצאים ארכיאולוגיים מהתקופה הכנענית-ישראלית.',
+    landmarks:['עיר דוד','גיחון','מנהרת השילוח'],
+    coords:[
+      [31.7728,35.2310],[31.7728,35.2450],[31.7600,35.2450],
+      [31.7600,35.2310],[31.7728,35.2310]
+    ]
+  },
+  // ── ABU TOR ───────────────────────────────────────────────
+  {
+    name:'אבו תור', nameEn:'Abu Tor', type:'mixed',
+    pop:'כ-6,000 תושבים',
+    desc:'שכונה מעורבת יהודית-ערבית על גבעה מדרום לעיר העתיקה. '
+        +'נוף מרהיב לירושלים. אחת השכונות המעורבות הבודדות בעיר.',
+    landmarks:['גבעת אבו תור','שכונת המסגרים','נוף לעיר העתיקה'],
+    coords:[
+      [31.7600,35.2310],[31.7600,35.2450],[31.7480,35.2450],
+      [31.7480,35.2310],[31.7600,35.2310]
+    ]
+  },
+  // ── RAS AL-AMUD ───────────────────────────────────────────
+  {
+    name:"ראס אל-עמוד", nameEn:'Ras al-Amud', type:'arab',
+    pop:'כ-12,000 תושבים',
+    desc:'שכונה ערבית מזרחית על גבעה ליד הר הצופים. '
+        +'נוף מרהיב להר הזיתים ולעיר העתיקה.',
+    landmarks:["הר הזיתים (סמוך)","מסגדים ובתי קברות"],
+    coords:[
+      [31.7728,35.2450],[31.7850,35.2450],[31.7850,35.2600],
+      [31.7728,35.2600],[31.7728,35.2450]
+    ]
+  },
+  // ── HAR HAZEITIM ──────────────────────────────────────────
+  {
+    name:'הר הזיתים', nameEn:'Mount of Olives', type:'historic',
+    pop:'אתר היסטורי ודתי',
+    desc:'אחד המקומות הקדושים ביותר בעולם. בית קברות יהודי עתיק ביותר, '
+        +'כנסיות נוצריות ונוף מדהים על ירושלים. חשוב ב-3 דתות.',
+    landmarks:["בית קברות הר הזיתים","כנסיית כל האומות","קפלת העלייה לשמיים"],
+    coords:[
+      [31.7780,35.2450],[31.7850,35.2450],[31.7850,35.2600],
+      [31.7780,35.2600],[31.7780,35.2450]
+    ]
+  },
+];
+
+// ─────────────────────────────────────────────────────────────
+// RENDER NEIGHBORHOODS
+// ─────────────────────────────────────────────────────────────
+const labelMarkers = [];
+
+neighborhoods.forEach(nb => {
+  const cfg = TYPES[nb.type] || TYPES.mixed;
+  const color = cfg.color;
+
+  const polygon = L.polygon(nb.coords, {
+    color,
+    fillColor: color,
+    fillOpacity: 0.28,
+    weight: 2,
+    opacity: 0.85
+  }).addTo(map);
+
+  // Label
+  const center = polygon.getBounds().getCenter();
+  const icon = L.divIcon({
+    className: 'nb-label',
+    html: `<div style="border:1.5px solid ${color};">${nb.name}</div>`,
+    iconAnchor: [0, 0]
+  });
+  const marker = L.marker(center, { icon, interactive: false }).addTo(map);
+  labelMarkers.push({ marker, zoom: 13 });
+
+  // Hover
+  polygon.on('mouseover', function() {
+    this.setStyle({ fillOpacity: 0.55, weight: 3 });
+  });
+  polygon.on('mouseout', function() {
+    this.setStyle({ fillOpacity: 0.28, weight: 2 });
+  });
+
+  // Click → sidebar
+  polygon.on('click', function() {
+    openSidebar(nb, color, cfg.label);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────
+// SIDEBAR
+// ─────────────────────────────────────────────────────────────
+function openSidebar(nb, color, typeLabel) {
+  const lms = (nb.landmarks || [])
+    .map(l => `<div class="landmark">${l}</div>`).join('');
+  document.getElementById('sb-content').innerHTML = `
+    <h2>${nb.name}</h2>
+    <div class="name-en">${nb.nameEn}</div>
+    <span class="badge" style="background:${color};">${typeLabel}</span>
+
+    <div class="section-title">אוכלוסייה</div>
+    <p>${nb.pop}</p>
+
+    <div class="section-title">על השכונה</div>
+    <p>${nb.desc}</p>
+
+    ${lms ? `<div class="section-title">אתרים ומוקדים</div>${lms}` : ''}
+  `;
+  document.getElementById('sidebar').classList.add('open');
+}
+
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+// Close sidebar when clicking elsewhere on map
+map.on('click', function(e) {
+  // only close if not clicking a polygon
+  document.getElementById('sidebar').classList.remove('open');
+});
+
+</script>
+</body>
+</html>
