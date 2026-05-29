@@ -1,8 +1,13 @@
+require('dotenv').config();
 const { createClient } = require('@supabase/supabase-js');
 
-const SUPABASE_URL = 'https://acvmpyiwedmexuiyakqy.supabase.co';
-const SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjdm1weWl3ZWRtZXh1aXlha3F5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNTkzODksImV4cCI6MjA5NTYzNTM4OX0.dOoQSCH4SuNBJ-sPNJwX8snMbkhjZ422a72jEJfhHlc';
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  console.error('חסרים משתני סביבה. צור קובץ .env עם SUPABASE_URL ו-SUPABASE_ANON_KEY');
+  process.exit(1);
+}
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -11,7 +16,6 @@ async function testConnection() {
   console.log(`URL: ${SUPABASE_URL}`);
 
   try {
-    // ניסיון לשלוף נתונים — השגיאה PGRST116 (טבלה לא קיימת) עדיין מוכיחה שהחיבור תקין
     const { data, error } = await supabase.from('_connection_test').select('*').limit(1);
 
     if (error) {
@@ -23,7 +27,6 @@ async function testConnection() {
         console.error('  פרטים:', error.message);
         process.exit(1);
       } else {
-        // כל תשובה מהשרת (כולל שגיאות לוגיות) מוכיחה שהחיבור תקין
         console.log('\n✓ החיבור ל-Supabase עובד בהצלחה!');
         console.log('  תשובה מהשרת:', error.message);
       }
